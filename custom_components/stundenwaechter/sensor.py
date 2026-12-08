@@ -1,4 +1,4 @@
-"""Sensoren aus /api/ha/v1/state."""
+"""Sensoren aus der Stundenplan-Zusammenfassung (core/summary.py)."""
 from __future__ import annotations
 
 from collections.abc import Callable

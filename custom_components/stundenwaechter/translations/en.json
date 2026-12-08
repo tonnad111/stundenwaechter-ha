@@ -2,48 +2,58 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect Stundenwächter",
-        "description": "In the Stundenwächter app open Menu → Home Assistant, create a key and paste it here. The key is read-only.",
+        "title": "Sign in with IServ",
+        "description": "Home Assistant signs in to WebUntis itself via IServ – no Stundenwächter server needed. {count} schools available. The password is stored in Home Assistant.",
         "data": {
-          "url": "Server address",
-          "api_key": "Key (sw_…)"
+          "school": "School",
+          "username": "IServ username",
+          "password": "IServ password"
         },
         "data_description": {
-          "url": "Address of your Stundenwächter server",
-          "api_key": "Shown only once in the app"
+          "school": "Type to search by name or town",
+          "username": "Usually firstname.lastname"
         }
       },
       "reauth_confirm": {
-        "title": "New key required",
-        "description": "The stored key was deleted or replaced. Create a new one in the app and paste it here.",
+        "title": "Sign in again",
+        "description": "Sign-in for {username} at {school} failed. Enter the current IServ password.",
         "data": {
-          "api_key": "Key (sw_…)"
+          "password": "IServ password"
         }
       }
     },
     "error": {
-      "cannot_connect": "Cannot reach the server.",
-      "invalid_auth": "Invalid key.",
-      "invalid_url": "Address must start with https://.",
-      "invalid_key_format": "The key starts with sw_."
+      "cannot_connect": "IServ or WebUntis cannot be reached. Try again later.",
+      "invalid_auth": "Username or password wrong{detail}.",
+      "two_factor": "This account uses two-factor authentication. That is not supported.",
+      "unsupported_consent": "IServ shows a page the integration cannot confirm automatically. Sign in once in the browser and confirm it.",
+      "unknown_school": "Unknown school."
     },
     "abort": {
-      "already_configured": "This key is already configured.",
-      "reauth_successful": "Key updated."
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Password updated.",
+      "unknown_school": "The school of this entry is no longer in the list. Remove and re-add the integration."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Notifications",
-        "description": "On cancellations or changes the integration fires the event stundenwaechter_change and can notify you as well.",
+        "title": "Options",
+        "description": "On cancellations or changes the integration fires the event stundenwaechter_change and can notify you as well. Outside school hours (weekends, before 6 and after 17) it polls at most every 30 minutes.",
         "data": {
           "notify_services": "Notify via (e.g. mobile app)",
           "persistent_notification": "Show notification in Home Assistant",
           "only_cancellations": "Notify only on cancellations",
-          "scan_interval_minutes": "Polling interval"
+          "scan_interval_minutes": "Polling interval during school hours",
+          "weeks": "Weeks to fetch"
         }
       }
+    }
+  },
+  "issues": {
+    "reconfigure_v2": {
+      "title": "Stundenwächter: set up again",
+      "description": "Version 2.0 no longer uses the Stundenwächter server. Delete the entry \"{title}\" and add the integration again with your school and IServ login."
     }
   },
   "entity": {

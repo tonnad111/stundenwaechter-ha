@@ -6,9 +6,11 @@
 
 Bringt deinen **WebUntis-Stundenplan** mit Entfall, Vertretungen und Hausaufgaben nach Home Assistant. Bei jeder Änderung bekommst du eine Benachrichtigung. Die Integration wird komplett über die Oberfläche eingerichtet, YAML ist nicht nötig.
 
-Die Integration verbindet sich mit einem **Stundenwächter-Server**. Der Server meldet sich für dich über IServ bei WebUntis an und prüft den Plan regelmäßig. Home Assistant bekommt nur einen **Lese-Schlüssel**, dein IServ-Passwort nie.
+Ab Version 2.0 meldet sich Home Assistant **selbst über IServ bei WebUntis an**. Ein Stundenwächter-Server ist nicht mehr nötig. Du wählst deine Schule aus einer Liste (471 Schulen in Niedersachsen mit IServ-Login), gibst deinen IServ-Benutzer und dein Passwort ein, fertig.
 
-> *English summary:* Home Assistant integration for the Stundenwächter server (WebUntis timetables of German schools that log in via IServ). It provides sensors, binary sensors, a calendar, events and notifications for cancelled lessons, changes and homework. It is set up entirely through the UI.
+> **Umstieg von 1.x:** Die alte Einrichtung mit Server-Adresse und Lese-Schlüssel funktioniert nicht mehr. Nach dem Update den alten Eintrag löschen und die Integration neu hinzufügen. Home Assistant zeigt dafür einen Hinweis unter *Reparaturen*.
+
+> *English summary:* Home Assistant integration for WebUntis timetables of German schools that log in via IServ. Since 2.0 Home Assistant signs in directly (no server needed). It provides sensors, binary sensors, a calendar, events and notifications for cancelled lessons, changes and homework. It is set up entirely through the UI.
 
 ---
 
@@ -23,12 +25,12 @@ Die Integration verbindet sich mit einem **Stundenwächter-Server**. Der Server 
 | **Benachrichtigungen** | Wahlweise an beliebige `notify`-Dienste (z. B. die Companion-App) und/oder als Hinweis in Home Assistant, auf Wunsch nur bei Entfall |
 | **Studierzeit** | Wird wie ein Entfall behandelt |
 
-Die Integration fragt den Server ab (Standard: alle 5 Minuten). Dein Home Assistant muss dafür **nicht aus dem Internet erreichbar** sein, Nabu Casa ist nicht nötig.
+Die Integration fragt WebUntis in der Schulzeit (Mo–Fr 6–17 Uhr) standardmäßig alle **10 Minuten** ab, sonst höchstens alle 30 Minuten. Dein Home Assistant muss dafür **nicht aus dem Internet erreichbar** sein, Nabu Casa ist nicht nötig.
 
 ## Voraussetzungen
 
-1. Ein laufender Stundenwächter-Server, dessen Adresse du kennst (vom Betreiber)
-2. Die **Stundenwächter-App** (Android), angemeldet mit deinem IServ-Konto
+1. Deine Schule meldet sich bei WebUntis **über IServ** an (Schule steht in der Auswahlliste)
+2. Ein IServ-Konto **ohne Zwei-Faktor-Anmeldung**
 3. Home Assistant **2024.12** oder neuer, HACS installiert
 
 ## Installation über HACS
@@ -50,18 +52,19 @@ Den Ordner `custom_components/stundenwaechter` nach `<config>/custom_components/
 
 [![Integration hinzufügen](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=stundenwaechter)
 
-1. In der **Stundenwächter-App**: **Menü → Home Assistant → Schlüssel erzeugen**, dann den Schlüssel (`sw_…`) kopieren. Er wird nur dieses eine Mal angezeigt.
-2. In Home Assistant: **Einstellungen → Geräte & Dienste → Integration hinzufügen → Stundenwächter**
-3. Die **Server-Adresse** und den **Schlüssel** eintragen. Der Assistent prüft beides und legt ein Gerät mit dem Namen deiner Schule an.
+1. In Home Assistant: **Einstellungen → Geräte & Dienste → Integration hinzufügen → Stundenwächter**
+2. **Schule** auswählen (in die Liste tippen, um nach Name oder Ort zu suchen)
+3. **IServ-Benutzername** (meist `vorname.nachname`) und **Passwort** eintragen. Der Assistent meldet sich testweise an und legt ein Gerät mit dem Namen deiner Schule an.
 4. Optional unter **Konfigurieren**:
    - **Benachrichtigen über:** einen oder mehrere `notify`-Dienste, z. B. `notify.mobile_app_dein_handy`
    - **Hinweis in Home Assistant anzeigen:** Glocke in der Seitenleiste (Standard: an)
    - **Nur bei Entfall benachrichtigen**
-   - **Abfrage-Intervall:** 2 bis 60 Minuten
+   - **Abfrageintervall in der Schulzeit:** 5 bis 60 Minuten (abends und am Wochenende höchstens alle 30 Minuten)
+   - **Wochen abrufen:** 1 bis 4 (Standard 2)
 
-Mehrere Schüler, z. B. Geschwister, richtest du ein, indem du die Integration mehrmals hinzufügst, jeweils mit eigenem Schlüssel.
+Mehrere Schüler, z. B. Geschwister, richtest du ein, indem du die Integration mehrmals hinzufügst, jeweils mit eigenem IServ-Konto.
 
-Wird der Schlüssel in der App gelöscht oder neu erzeugt, fragt Home Assistant automatisch nach dem neuen Schlüssel („Erneut authentifizieren“).
+Lehnt IServ das Passwort ab (z. B. nach einer Passwortänderung), stoppt die Abfrage sofort, damit IServ das Konto nicht wegen Fehlversuchen sperrt. Home Assistant fragt dann nach dem neuen Passwort („Erneut authentifizieren“).
 
 ## Entitäten
 
@@ -80,12 +83,12 @@ Die Entity-IDs hängen von der Sprache und dem Schulnamen ab, z. B. `sensor.stun
 | Änderungen (24 h) | Anzahl | |
 | Zuletzt geprüft | Zeitstempel | |
 | *Binär:* Entfall heute / nächster Schultag | an/aus | |
-| *Binär:* IServ-Anmeldung | Problem an/aus | Passwort in der App neu eingeben |
+| *Binär:* IServ-Anmeldung | Problem an/aus | |
 | *Kalender:* Stundenplan | aktuelle/nächste Stunde | |
 
 ## Ereignis `stundenwaechter_change`
 
-Wird für jede **neue** Änderung ausgelöst. Bereits bekannte Änderungen werden beim ersten Start nicht gemeldet.
+Wird für jede **neue** Änderung ausgelöst. Beim allerersten Abruf merkt sich die Integration nur den Plan und meldet nichts. Der Stand bleibt über Neustarts erhalten.
 
 ```yaml
 event_type: stundenwaechter_change
@@ -158,18 +161,20 @@ entities:
 
 ## Datenschutz
 
-- Home Assistant speichert nur die **Server-Adresse** und den **Lese-Schlüssel**. Der Schlüssel kann nichts ändern und lässt sich in der App jederzeit löschen.
-- Der Server speichert vom Schlüssel nur einen Hash.
-- Dein IServ-Passwort liegt verschlüsselt auf dem Server und kommt nie zu Home Assistant.
+- Benutzername und Passwort liegen **nur in deinem Home Assistant** (`.storage/core.config_entries`, wie bei anderen Integrationen mit Login). Sichere Backups deines Home Assistant entsprechend.
+- Home Assistant spricht ausschließlich mit dem IServ deiner Schule und mit WebUntis. Es gibt keinen Server dazwischen.
+- Stundenplan-Stand und Änderungen liegen in `.storage/stundenwaechter.<id>` und werden beim Entfernen der Integration gelöscht.
 
 ## Fehlerbehebung
 
 | Problem | Lösung |
 |---|---|
-| „Server nicht erreichbar“ | Adresse prüfen (mit `https://`), Server online? |
-| „Schlüssel ungültig“ | In der App einen neuen Schlüssel erzeugen. Er wird nur einmal angezeigt. |
-| *IServ-Anmeldung* = Problem | IServ-Passwort geändert? In der App unter **Menü → Passwort ändern** neu eingeben. |
-| Keine Benachrichtigung | Unter **Konfigurieren** einen `notify`-Dienst wählen; neue Änderungen erkennt der Server alle 20 min |
+| „Benutzername oder Passwort falsch“ | Im Browser bei IServ anmelden und prüfen. Nach mehreren Fehlversuchen sperrt IServ kurz, die Wartezeit steht in der Meldung. |
+| „Zwei-Faktor-Anmeldung“ | Wird nicht unterstützt. |
+| „Seite, die nicht automatisch bestätigt werden kann“ | Einmal im Browser über IServ bei WebUntis anmelden und die Freigabe bestätigen, dann erneut versuchen. |
+| „Nicht erreichbar“ | IServ oder WebUntis gestört. Die Entitäten sind dann kurz *nicht verfügbar*, die Integration versucht es automatisch weiter. |
+| Schule fehlt in der Liste | Issue mit Schulname und IServ-Adresse anlegen. |
+| Keine Benachrichtigung | Unter **Konfigurieren** einen `notify`-Dienst wählen. |
 
 Debug-Log:
 
@@ -186,7 +191,9 @@ pip install -r requirements_test.txt
 pytest
 ```
 
-Die Tests laden die Integration in einem echten Home Assistant (`pytest-homeassistant-custom-component`).
+Die Tests laden die Integration in einem echten Home Assistant (`pytest-homeassistant-custom-component`); IServ und WebUntis werden dabei simuliert.
+
+Der Ordner `custom_components/stundenwaechter/core/` (Login, Stundenplan, Vergleich, Zusammenfassung, Schulliste) wird aus dem Stundenwächter-Hauptprojekt kopiert und hier nicht von Hand geändert.
 
 ## Lizenz
 

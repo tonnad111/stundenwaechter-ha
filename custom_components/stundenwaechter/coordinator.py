@@ -1,7 +1,14 @@
-"""Fragt den Server periodisch ab und meldet neue Änderungen in Home Assistant."""
+"""Ruft den Stundenplan direkt bei WebUntis ab (Login über IServ) und meldet Änderungen.
+
+Kein Stundenwächter-Server nötig: Stand und Änderungen liegen im HA-Speicher (.storage).
+Intervall: Mo–Fr 6–17 Uhr wie eingestellt (Standard 10 min), sonst 30 min.
+Lehnt IServ das Passwort ab, wird die Abfrage gestoppt (Neuanmeldung), damit IServ
+den Zugang nicht wegen wiederholter Fehlversuche sperrt.
+"""
 from __future__ import annotations
 
 import logging
+import time
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -11,12 +18,16 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
-from .api import AuthError, StundenwaechterApi, StundenwaechterError
+from .api import AuthError, DirectClient, StundenwaechterError, UnsupportedError, load_schools
 from .const import (
-    CONF_NOTIFY, CONF_ONLY_CANCEL, CONF_PERSISTENT, CONF_SCAN_MIN, DEFAULT_SCAN_MIN, DOMAIN,
-    EVENT_CHANGE, STORE_VERSION,
+    CHANGES_KEEP_DAYS, CONF_NOTIFY, CONF_ONLY_CANCEL, CONF_PASSWORD, CONF_PERSISTENT, CONF_SCAN_MIN,
+    CONF_SCHOOL, CONF_USERNAME, CONF_WEEKS, DEFAULT_SCAN_MIN, DEFAULT_WEEKS, DOMAIN, EVENT_CHANGE,
+    OFF_SCAN_MIN, SCHOOL_HOURS, STORE_VERSION,
 )
+from .core.diff import diff
+from .core.summary import change_out, summary
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,53 +39,90 @@ class StundenwaechterData:
     new_changes: list[dict] = field(default_factory=list)
 
 
+def interval_for(now, school_min: int) -> timedelta:
+    start_h, end_h = SCHOOL_HOURS
+    if now.weekday() < 5 and start_h <= now.hour < end_h:
+        return timedelta(minutes=school_min)
+    return timedelta(minutes=max(school_min, OFF_SCAN_MIN))
+
+
 class StundenwaechterCoordinator(DataUpdateCoordinator[StundenwaechterData]):
     config_entry: ConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, api: StundenwaechterApi) -> None:
-        minutes = entry.options.get(CONF_SCAN_MIN, DEFAULT_SCAN_MIN)
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self._school_min = int(entry.options.get(CONF_SCAN_MIN, DEFAULT_SCAN_MIN))
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN,
-                         update_interval=timedelta(minutes=minutes))
-        self.api = api
-        # merkt sich die letzte gemeldete Änderung über Neustarts hinweg
+                         update_interval=interval_for(dt_util.now(), self._school_min))
         self._store: Store[dict] = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
-        self._last_id: int | None = None
+        self._saved: dict | None = None
+        self._client: DirectClient | None = None
+        self.school_name = entry.title
+
+    async def _client_for_entry(self) -> DirectClient:
+        if self._client is None:
+            schools = await self.hass.async_add_executor_job(load_schools)
+            school = schools.get(self.config_entry.data[CONF_SCHOOL])
+            if school is None:
+                raise UpdateFailed("Schule nicht mehr im Katalog – Integration bitte neu einrichten")
+            self.school_name = school.name
+            self._client = DirectClient(school, self.config_entry.data[CONF_USERNAME],
+                                        self.config_entry.data[CONF_PASSWORD])
+        return self._client
 
     async def _async_update_data(self) -> StundenwaechterData:
-        if self._last_id is None:
-            stored = await self._store.async_load() or {}
-            self._last_id = stored.get("last_change_id")
+        if self._saved is None:
+            self._saved = await self._store.async_load() or {}
+        client = await self._client_for_entry()
+        weeks = int(self.config_entry.options.get(CONF_WEEKS, DEFAULT_WEEKS))
         try:
-            state = await self.api.state()
-            timetable = await self.api.timetable()
-            changes = await self.api.changes(self._last_id or 0)
+            start, end, lessons, homeworks = await self.hass.async_add_executor_job(client.fetch, weeks)
         except AuthError as err:
-            raise ConfigEntryAuthFailed("Schlüssel ungültig – bitte neu eingeben") from err
+            self._client = None
+            raise ConfigEntryAuthFailed(f"IServ hat das Passwort abgelehnt: {err}") from err
+        except UnsupportedError as err:
+            self._client = None
+            raise ConfigEntryAuthFailed(str(err)) from err
         except StundenwaechterError as err:
-            raise UpdateFailed(f"Stundenwächter-Server nicht erreichbar: {err}") from err
+            self._client = None   # nächste Runde mit frischer Sitzung
+            raise UpdateFailed(f"IServ/WebUntis nicht erreichbar: {err}") from err
+        finally:
+            self.update_interval = interval_for(dt_util.now(), self._school_min)
 
+        now = time.time()
+        old = self._saved.get("snapshot")
+        changes: list[dict] = [c for c in self._saved.get("changes", [])
+                               if c["created"] >= now - CHANGES_KEEP_DAYS * 86400]
+        next_id = int(self._saved.get("next_id", 1))
         new: list[dict] = []
-        if changes:
-            newest = max(c["id"] for c in changes)
-            if self._last_id is None:
-                _LOGGER.debug("Erster Lauf: %d bestehende Änderungen werden nicht gemeldet", len(changes))
-            else:
-                new = changes
-            self._last_id = newest
-            await self._store.async_save({"last_change_id": newest})
-        elif self._last_id is None:
-            self._last_id = 0
-            await self._store.async_save({"last_change_id": 0})
+        if old is not None:
+            for c in diff(old, lessons, start, end):
+                new.append({"id": next_id, "created": now, "kind": c.kind, "date": c.lesson["date"],
+                            "start": c.lesson["start"], "subject": c.lesson["subject"], "detail": c.detail})
+                next_id += 1
+        changes.extend(new)
+        snapshot = {"start": start.isoformat(), "end": end.isoformat(),
+                    "lessons": {k: v.to_dict() for k, v in lessons.items()},
+                    "homeworks": [h.to_dict() for h in homeworks]}
+        self._saved = {"snapshot": snapshot, "changes": changes, "next_id": next_id, "last_check": now}
+        await self._store.async_save(self._saved)
 
-        if new:
-            await self._announce(new, state.get("school") or "Stundenwächter")
-        return StundenwaechterData(state=state, timetable=timetable, new_changes=new)
+        state = summary(snapshot, {"status": "ok", "last_check": now}, self.school_name, changes)
+        timetable = {"start": snapshot["start"], "end": snapshot["end"],
+                     "lessons": sorted(snapshot["lessons"].values(), key=lambda l: (l["date"], l["start"])),
+                     "homeworks": snapshot["homeworks"]}
+        out = [change_out(c) for c in new]
+        if out:
+            await self._announce(out)
+        return StundenwaechterData(state=state, timetable=timetable, new_changes=out)
 
-    async def _announce(self, changes: list[dict], school: str) -> None:
+    async def async_remove_store(self) -> None:
+        await self._store.async_remove()
+
+    async def _announce(self, changes: list[dict]) -> None:
         opts = self.config_entry.options
         for c in changes:
             self.hass.bus.async_fire(EVENT_CHANGE, {
-                "entry_id": self.config_entry.entry_id, "school": school,
+                "entry_id": self.config_entry.entry_id, "school": self.school_name,
                 **{k: c.get(k) for k in ("id", "kind", "kind_text", "cancellation", "date", "start",
                                          "subject", "detail", "message")},
             })

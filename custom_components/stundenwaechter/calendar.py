@@ -1,4 +1,4 @@
-"""Kalender-Entität: alle Stunden aus /api/ha/v1/timetable, Entfall im Titel markiert."""
+"""Kalender-Entität: alle abgerufenen Stunden, Entfall im Titel markiert."""
 from __future__ import annotations
 
 import re

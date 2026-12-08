@@ -1,52 +1,91 @@
-"""Schlanker Client für die Home-Automation-API des Stundenwächter-Servers.
+"""Direkter Zugriff auf IServ + WebUntis (ohne Stundenwächter-Server).
 
-Endpunkte (Header 'Authorization: Bearer sw_…', nur Lesen):
-  GET /api/ha/v1/state      Zusammenfassung (flache Werte + Details)
-  GET /api/ha/v1/timetable  Stundenplan + Hausaufgaben
-  GET /api/ha/v1/changes    Änderungen (?after=<id>)
+Der Login-Code (core/) arbeitet blockierend mit requests und läuft deshalb im Executor.
 """
 from __future__ import annotations
 
-import asyncio
-from typing import Any
+import json
+from dataclasses import dataclass
+from datetime import date, timedelta
+from functools import lru_cache
+from pathlib import Path
 
-import aiohttp
+from .core.auth import FlowError, LoginError, UnsupportedLoginError, UntisAuth
+from .core.timetable import Homework, Lesson, TimetableClient, window
+
+SCHOOLS_FILE = Path(__file__).parent / "core" / "schools.json"
 
 
 class StundenwaechterError(Exception):
-    """Server nicht erreichbar oder unerwartete Antwort."""
+    """IServ/WebUntis nicht erreichbar oder unerwartete Antwort."""
 
 
 class AuthError(StundenwaechterError):
-    """Schlüssel ungültig oder gelöscht."""
+    """IServ hat Benutzername/Passwort abgelehnt."""
+
+    def __init__(self, msg: str, wait_seconds: int | None = None) -> None:
+        super().__init__(msg)
+        self.wait_seconds = wait_seconds
 
 
-class StundenwaechterApi:
-    def __init__(self, session: aiohttp.ClientSession, url: str, key: str) -> None:
-        self._session = session
-        self._url = url.rstrip("/")
-        self._key = key.strip()
+class UnsupportedError(StundenwaechterError):
+    """Schule nutzt 2FA oder eine unbekannte Zustimmungsseite."""
 
-    async def _get(self, path: str, params: dict | None = None) -> Any:
+
+@dataclass(frozen=True)
+class School:
+    id: str
+    name: str
+    plz: str
+    city: str
+    street: str
+    untis: str
+    iserv: str
+
+    @property
+    def label(self) -> str:
+        place = f"{self.plz} {self.city}".strip() or self.street
+        return f"{self.name} – {place}" if place else self.name
+
+
+@lru_cache(maxsize=1)
+def load_schools() -> dict[str, School]:
+    """Schulkatalog (blockierendes Lesen, daher im Executor aufrufen)."""
+    raw = json.loads(SCHOOLS_FILE.read_text(encoding="utf-8"))
+    return {s["id"]: School(**s) for s in raw}
+
+
+class DirectClient:
+    """Hält die IServ/WebUntis-Sitzung eines Zugangs. Alle Methoden blockieren."""
+
+    def __init__(self, school: School, username: str, password: str) -> None:
+        self.school = school
+        self._auth = UntisAuth(school.iserv, school.untis, username, password, school=school.id)
+        self._tt = TimetableClient(self._auth)
+
+    def login(self) -> None:
+        """Prüft die Zugangsdaten (IServ-Login + WebUntis-Token)."""
+        self._call(lambda: (self._auth.iserv_login(), self._auth.token()))
+
+    def fetch(self, weeks: int) -> tuple[date, date, dict[str, Lesson], list[Homework]]:
+        start, end = window(weeks)
+
+        def run():
+            lessons = self._tt.fetch(start, end)
+            # auch ältere Aufgaben, die erst im Fenster fällig werden
+            homeworks = self._tt.homeworks(start - timedelta(days=21), end)
+            return lessons, homeworks
+
+        lessons, homeworks = self._call(run)
+        return start, end, lessons, homeworks
+
+    @staticmethod
+    def _call(fn):
         try:
-            async with asyncio.timeout(20):
-                resp = await self._session.get(
-                    f"{self._url}{path}", params=params,
-                    headers={"Authorization": f"Bearer {self._key}", "Accept": "application/json"})
-                if resp.status == 401:
-                    raise AuthError("Schlüssel ungültig")
-                if resp.status != 200:
-                    raise StundenwaechterError(f"HTTP {resp.status}")
-                return await resp.json()
-        except (aiohttp.ClientError, TimeoutError, ValueError) as err:
+            return fn()
+        except UnsupportedLoginError as err:
+            raise UnsupportedError(str(err)) from err
+        except LoginError as err:
+            raise AuthError(str(err), err.wait_seconds) from err
+        except (FlowError, OSError, ValueError, KeyError) as err:
             raise StundenwaechterError(str(err) or type(err).__name__) from err
-
-    async def state(self) -> dict:
-        return await self._get("/api/ha/v1/state")
-
-    async def timetable(self) -> dict:
-        return await self._get("/api/ha/v1/timetable")
-
-    async def changes(self, after: int) -> list[dict]:
-        data = await self._get("/api/ha/v1/changes", {"after": after})
-        return data.get("changes", [])

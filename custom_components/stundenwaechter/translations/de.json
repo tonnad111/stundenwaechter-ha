@@ -2,48 +2,58 @@
   "config": {
     "step": {
       "user": {
-        "title": "Stundenwächter verbinden",
-        "description": "In der Stundenwächter-App unter Menü → Home Assistant einen Schlüssel erzeugen und hier einfügen. Der Schlüssel erlaubt nur Lesen.",
+        "title": "Mit IServ anmelden",
+        "description": "Home Assistant meldet sich selbst über IServ bei WebUntis an – ganz ohne Stundenwächter-Server. {count} Schulen verfügbar. Das Passwort wird in Home Assistant gespeichert.",
         "data": {
-          "url": "Server-Adresse",
-          "api_key": "Schlüssel (sw_…)"
+          "school": "Schule",
+          "username": "IServ-Benutzername",
+          "password": "IServ-Passwort"
         },
         "data_description": {
-          "url": "Adresse deines Stundenwächter-Servers",
-          "api_key": "Wird in der App nur einmal angezeigt"
+          "school": "Tippen, um nach Name oder Ort zu suchen",
+          "username": "Meist vorname.nachname"
         }
       },
       "reauth_confirm": {
-        "title": "Neuer Schlüssel nötig",
-        "description": "Der gespeicherte Schlüssel wurde gelöscht oder neu erzeugt. Erzeuge in der App einen neuen und füge ihn hier ein.",
+        "title": "Neu anmelden",
+        "description": "Die Anmeldung für {username} an der Schule {school} ist fehlgeschlagen. Bitte das aktuelle IServ-Passwort eingeben.",
         "data": {
-          "api_key": "Schlüssel (sw_…)"
+          "password": "IServ-Passwort"
         }
       }
     },
     "error": {
-      "cannot_connect": "Server nicht erreichbar.",
-      "invalid_auth": "Schlüssel ungültig.",
-      "invalid_url": "Adresse muss mit https:// beginnen.",
-      "invalid_key_format": "Der Schlüssel beginnt mit sw_."
+      "cannot_connect": "IServ oder WebUntis nicht erreichbar. Später erneut versuchen.",
+      "invalid_auth": "Benutzername oder Passwort falsch{detail}.",
+      "two_factor": "Dieses Konto nutzt Zwei-Faktor-Anmeldung. Das wird nicht unterstützt.",
+      "unsupported_consent": "IServ zeigt eine Seite, die die Integration nicht automatisch bestätigen kann. Einmal im Browser anmelden und bestätigen.",
+      "unknown_school": "Unbekannte Schule."
     },
     "abort": {
-      "already_configured": "Dieser Schlüssel ist bereits eingerichtet.",
-      "reauth_successful": "Schlüssel aktualisiert."
+      "already_configured": "Dieses Konto ist bereits eingerichtet.",
+      "reauth_successful": "Passwort aktualisiert.",
+      "unknown_school": "Die Schule dieses Eintrags ist nicht mehr in der Liste. Integration entfernen und neu einrichten."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Benachrichtigungen",
-        "description": "Bei Entfall oder Änderung meldet die Integration das Ereignis stundenwaechter_change und kann zusätzlich benachrichtigen.",
+        "title": "Optionen",
+        "description": "Bei Entfall oder Änderungen löst die Integration das Ereignis stundenwaechter_change aus und kann zusätzlich benachrichtigen. Außerhalb der Schulzeit (Wochenende, vor 6 und nach 17 Uhr) wird höchstens alle 30 Minuten abgefragt.",
         "data": {
           "notify_services": "Benachrichtigen über (z. B. Handy-App)",
-          "persistent_notification": "Hinweis in Home Assistant anzeigen",
+          "persistent_notification": "Benachrichtigung in Home Assistant anzeigen",
           "only_cancellations": "Nur bei Entfall benachrichtigen",
-          "scan_interval_minutes": "Abfrage-Intervall"
+          "scan_interval_minutes": "Abfrageintervall in der Schulzeit",
+          "weeks": "Wochen abrufen"
         }
       }
+    }
+  },
+  "issues": {
+    "reconfigure_v2": {
+      "title": "Stundenwächter: neu einrichten",
+      "description": "Version 2.0 braucht den Stundenwächter-Server nicht mehr. Den Eintrag „{title}“ löschen und die Integration mit Schule und IServ-Login neu hinzufügen."
     }
   },
   "entity": {
