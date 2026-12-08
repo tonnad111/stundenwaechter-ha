@@ -19,6 +19,8 @@ MIN_SCAN_MIN = 5            # IServ nicht zu oft belasten
 OFF_SCAN_MIN = 30           # nachts und am Wochenende
 SCHOOL_HOURS = (6, 17)
 DEFAULT_WEEKS = 2
+MIN_WEEKS = 2          # deckt immer die nächsten 7 Tage ab
+DAYS_AHEAD = 7        # Tages-Sensoren: heute + 6 Tage
 CHANGES_KEEP_DAYS = 21
 
 EVENT_CHANGE = "stundenwaechter_change"

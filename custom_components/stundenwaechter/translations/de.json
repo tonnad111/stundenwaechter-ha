@@ -45,7 +45,7 @@
           "persistent_notification": "Benachrichtigung in Home Assistant anzeigen",
           "only_cancellations": "Nur bei Entfall benachrichtigen",
           "scan_interval_minutes": "Abfrageintervall in der Schulzeit",
-          "weeks": "Wochen abrufen"
+          "weeks": "Wochen abrufen (mindestens 2, deckt die nächsten 7 Tage ab)"
         }
       }
     }
@@ -90,6 +90,42 @@
       },
       "last_check": {
         "name": "Zuletzt geprüft"
+      },
+      "school_start_tomorrow": {
+        "name": "Schulbeginn morgen"
+      },
+      "school_end_tomorrow": {
+        "name": "Schulschluss morgen"
+      },
+      "cancellation_today_text": {
+        "name": "Entfall heute (Ja/Nein)"
+      },
+      "cancellation_tomorrow_text": {
+        "name": "Entfall morgen (Ja/Nein)"
+      },
+      "cancellation_week_text": {
+        "name": "Entfall nächste 7 Tage (Ja/Nein)"
+      },
+      "day_0": {
+        "name": "Stundenplan heute"
+      },
+      "day_1": {
+        "name": "Stundenplan morgen"
+      },
+      "day_2": {
+        "name": "Stundenplan in 2 Tagen"
+      },
+      "day_3": {
+        "name": "Stundenplan in 3 Tagen"
+      },
+      "day_4": {
+        "name": "Stundenplan in 4 Tagen"
+      },
+      "day_5": {
+        "name": "Stundenplan in 5 Tagen"
+      },
+      "day_6": {
+        "name": "Stundenplan in 6 Tagen"
       }
     },
     "binary_sensor": {
@@ -101,6 +137,12 @@
       },
       "login_problem": {
         "name": "IServ-Anmeldung"
+      },
+      "cancellation_tomorrow": {
+        "name": "Entfall morgen"
+      },
+      "cancellation_week": {
+        "name": "Entfall nächste 7 Tage"
       }
     },
     "calendar": {

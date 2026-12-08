@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
@@ -23,11 +23,12 @@ from homeassistant.util import dt as dt_util
 from .api import AuthError, DirectClient, StundenwaechterError, UnsupportedError, load_schools
 from .const import (
     CHANGES_KEEP_DAYS, CONF_NOTIFY, CONF_ONLY_CANCEL, CONF_PASSWORD, CONF_PERSISTENT, CONF_SCAN_MIN,
-    CONF_SCHOOL, CONF_USERNAME, CONF_WEEKS, DEFAULT_SCAN_MIN, DEFAULT_WEEKS, DOMAIN, EVENT_CHANGE,
+    CONF_SCHOOL, CONF_USERNAME, CONF_WEEKS, DAYS_AHEAD, DEFAULT_SCAN_MIN, DEFAULT_WEEKS, DOMAIN, EVENT_CHANGE,
+    MIN_WEEKS,
     OFF_SCAN_MIN, SCHOOL_HOURS, STORE_VERSION,
 )
 from .core.diff import diff
-from .core.summary import change_out, summary
+from .core.summary import TZ, _day, change_out, summary
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +45,12 @@ def interval_for(now, school_min: int) -> timedelta:
     if now.weekday() < 5 and start_h <= now.hour < end_h:
         return timedelta(minutes=school_min)
     return timedelta(minutes=max(school_min, OFF_SCAN_MIN))
+
+
+def days_ahead(lessons: list[dict], count: int = DAYS_AHEAD) -> list[dict]:
+    """Heute und die folgenden Tage: Beginn, Ende, Stunden und Entfall je Tag."""
+    today = datetime.now(TZ).date()
+    return [_day(lessons, (today + timedelta(days=i)).isoformat()) for i in range(count)]
 
 
 class StundenwaechterCoordinator(DataUpdateCoordinator[StundenwaechterData]):
@@ -73,7 +80,8 @@ class StundenwaechterCoordinator(DataUpdateCoordinator[StundenwaechterData]):
         if self._saved is None:
             self._saved = await self._store.async_load() or {}
         client = await self._client_for_entry()
-        weeks = int(self.config_entry.options.get(CONF_WEEKS, DEFAULT_WEEKS))
+        # mindestens 2 Wochen, damit die nächsten 7 Tage immer abgedeckt sind
+        weeks = max(MIN_WEEKS, int(self.config_entry.options.get(CONF_WEEKS, DEFAULT_WEEKS)))
         try:
             start, end, lessons, homeworks = await self.hass.async_add_executor_job(client.fetch, weeks)
         except AuthError as err:
@@ -110,6 +118,7 @@ class StundenwaechterCoordinator(DataUpdateCoordinator[StundenwaechterData]):
         timetable = {"start": snapshot["start"], "end": snapshot["end"],
                      "lessons": sorted(snapshot["lessons"].values(), key=lambda l: (l["date"], l["start"])),
                      "homeworks": snapshot["homeworks"]}
+        state["days"] = days_ahead(timetable["lessons"])
         out = [change_out(c) for c in new]
         if out:
             await self._announce(out)

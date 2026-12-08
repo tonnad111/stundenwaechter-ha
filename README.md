@@ -18,7 +18,7 @@ Ab Version 2.0 meldet sich Home Assistant **selbst über IServ bei WebUntis an**
 
 | | |
 |---|---|
-| **Sensoren** | Entfall heute, Entfall am nächsten Schultag, kommende Entfälle, Schulbeginn und Schulschluss, nächste Stunde (mit Raum und Lehrkraft), offene Hausaufgaben, letzte Änderung, Änderungen der letzten 24 h, letzte Prüfung |
+| **Sensoren** | Stundenplan für jeden der nächsten 7 Tage (Beginn–Ende, alle Stunden), Schulbeginn und -schluss heute und morgen, Entfall heute/morgen/7 Tage als Ja/Nein, Entfall heute, Entfall am nächsten Schultag, kommende Entfälle, Schulbeginn und Schulschluss, nächste Stunde (mit Raum und Lehrkraft), offene Hausaufgaben, letzte Änderung, Änderungen der letzten 24 h, letzte Prüfung |
 | **Binärsensoren** | Entfall heute, Entfall am nächsten Schultag, IServ-Anmeldeproblem |
 | **Kalender** | Alle Stunden als Termine. Ausfälle stehen als „Entfällt: …“, Vertretungen als „Vertretung: …“, Klausuren als „Prüfung: …“ im Kalender |
 | **Ereignis** | `stundenwaechter_change` für jede neue Änderung, als Auslöser für eigene Automationen |
@@ -60,7 +60,7 @@ Den Ordner `custom_components/stundenwaechter` nach `<config>/custom_components/
    - **Hinweis in Home Assistant anzeigen:** Glocke in der Seitenleiste (Standard: an)
    - **Nur bei Entfall benachrichtigen**
    - **Abfrageintervall in der Schulzeit:** 5 bis 60 Minuten (abends und am Wochenende höchstens alle 30 Minuten)
-   - **Wochen abrufen:** 1 bis 4 (Standard 2)
+   - **Wochen abrufen:** 2 bis 4 (Standard 2, deckt immer die nächsten 7 Tage ab)
 
 Mehrere Schüler, z. B. Geschwister, richtest du ein, indem du die Integration mehrmals hinzufügst, jeweils mit eigenem IServ-Konto.
 
@@ -77,12 +77,15 @@ Die Entity-IDs hängen von der Sprache und dem Schulnamen ab, z. B. `sensor.stun
 | Entfall demnächst | Anzahl | `stunden` (mit Datum und Grund) |
 | Schulbeginn heute / Schulschluss heute | `HH:MM` oder `frei` | |
 | Schulbeginn nächster Schultag | `HH:MM` oder `frei` | `datum` |
+| Schulbeginn morgen / Schulschluss morgen | `HH:MM` oder `frei` | `datum` |
+| Entfall heute / morgen / nächste 7 Tage (Ja/Nein) | `Ja` oder `Nein` | `stunden` bzw. `tage` |
+| Stundenplan heute, morgen, in 2 … 6 Tagen | `07:45–13:10` oder `frei` | `datum`, `wochentag`, `beginn`, `ende`, `entfall`, `entfall_anzahl`, `stunden` |
 | Nächste Stunde | `07:45 Mathematik (245)` | `date`, `start`, `end`, `title`, `rooms`, `teachers`, `changed`, `exam`, `text` |
 | Offene Hausaufgaben | Anzahl | `aufgaben` |
 | Letzte Änderung | Meldungstext | `kind`, `date`, `start`, `subject`, `detail`, … |
 | Änderungen (24 h) | Anzahl | |
 | Zuletzt geprüft | Zeitstempel | |
-| *Binär:* Entfall heute / nächster Schultag | an/aus | |
+| *Binär:* Entfall heute / morgen / nächster Schultag / nächste 7 Tage | an/aus | |
 | *Binär:* IServ-Anmeldung | Problem an/aus | |
 | *Kalender:* Stundenplan | aktuelle/nächste Stunde | |
 

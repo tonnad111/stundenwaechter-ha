@@ -205,6 +205,48 @@ async def test_entities(hass: HomeAssistant):
     assert ev[0]["location"] == "CT01"
 
 
+async def test_tomorrow_and_seven_days(hass: HomeAssistant):
+    entry = await _setup(hass)
+    st = lambda p, k: hass.states.get(_eid(hass, p, k, entry))
+    # morgen (Mi 09.12.): WN 07:45–09:20, Kunst fällt aus (Studierzeit)
+    assert st("sensor", "school_start_tomorrow").state == "07:45"
+    assert st("sensor", "school_end_tomorrow").state == "09:20"
+    assert st("sensor", "school_end_tomorrow").attributes["datum"] == "2026-12-09"
+    assert st("sensor", "cancellation_today_text").state == "Ja"
+    assert st("sensor", "cancellation_tomorrow_text").state == "Ja"
+    assert st("sensor", "cancellation_tomorrow_text").attributes["stunden"] == ["11:35 Kunst (Studierzeit)"]
+    assert st("sensor", "cancellation_week_text").state == "Ja"
+    assert st("binary_sensor", "cancellation_tomorrow").state == "on"
+    assert st("binary_sensor", "cancellation_week").state == "on"
+
+    today = st("sensor", "day_0")
+    assert today.state == "07:45–13:10"
+    assert today.attributes["wochentag"] == "Dienstag" and today.attributes["entfall"] == "Ja"
+    assert today.attributes["stunden"] == ["07:45–09:20 Mathematik (101)", "09:40–11:15 Entfällt: Biologie",
+                                           "11:35–13:10 Deutsch (204)"]
+    assert st("sensor", "day_1").state == "07:45–09:20"
+    day2 = st("sensor", "day_2")
+    assert day2.state == "07:45–09:20" and day2.attributes["entfall"] == "Nein"
+    for i in range(3, 7):
+        d = st("sensor", f"day_{i}")
+        assert d.state == "frei" and d.attributes["stunden"] == []
+    assert st("sensor", "day_6").attributes["datum"] == "2026-12-14"
+
+
+async def test_no_cancellation_says_nein(hass: HomeAssistant):
+    lessons = base_lessons()
+    lessons["2"].status = "REGULAR"
+    lessons["5"].status, lessons["5"].text = "REGULAR", ""
+    FakeClient.lessons = lessons
+    entry = await _setup(hass)
+    st = lambda p, k: hass.states.get(_eid(hass, p, k, entry))
+    assert st("sensor", "cancellation_today_text").state == "Nein"
+    assert st("sensor", "cancellation_tomorrow_text").state == "Nein"
+    assert st("sensor", "cancellation_week_text").state == "Nein"
+    assert st("binary_sensor", "cancellation_week").state == "off"
+    assert st("sensor", "school_end_tomorrow").state == "12:20"
+
+
 # --- Änderungen ------------------------------------------------------------------------------
 
 async def test_first_run_reports_nothing_then_change_fires(hass: HomeAssistant, freezer):

@@ -25,6 +25,37 @@ def _ts(v: str | None) -> datetime | None:
     return datetime.fromisoformat(v) if v else None
 
 
+def _day(s: dict, i: int) -> dict:
+    days = s.get("days") or []
+    return days[i] if i < len(days) else {"date": None, "weekday": None, "lessons": 0, "cancelled": 0,
+                                         "start": None, "end": None, "items": []}
+
+
+def _ja_nein(v: bool) -> str:
+    return "Ja" if v else "Nein"
+
+
+def _day_value(d: dict) -> str:
+    return f"{d['start']}–{d['end']}" if d["start"] else "frei"
+
+
+def _day_attrs(d: dict) -> dict:
+    def line(l: dict) -> str:
+        rooms = ", ".join(l.get("rooms") or [])
+        prefix = "Entfällt: " if l["cancelled"] else ("Prüfung: " if l.get("exam") else "")
+        return f"{l['start']}–{l['end']} {prefix}{l['title']}" + (f" ({rooms})" if rooms and not l["cancelled"] else "")
+    return {
+        "datum": d["date"], "wochentag": d["weekday"], "beginn": d["start"], "ende": d["end"],
+        "stunden_anzahl": d["lessons"], "entfall": _ja_nein(d["cancelled"] > 0), "entfall_anzahl": d["cancelled"],
+        "stunden": [line(l) for l in d["items"]],
+    }
+
+
+def _cancelled_lines(d: dict) -> list[str]:
+    return [f"{l['start']} {l['title']}" + (f" ({l['text']})" if l.get("text") else "")
+            for l in d["items"] if l["cancelled"]]
+
+
 @dataclass(frozen=True, kw_only=True)
 class SWSensor(SensorEntityDescription):
     value: Callable[[dict], Any]
@@ -48,6 +79,24 @@ SENSORS: tuple[SWSensor, ...] = (
                                           for l in s.get("cancelled_list", [])]}),
     SWSensor(key="school_start_today", icon="mdi:clock-start", value=lambda s: s["school_start_today"] or "frei"),
     SWSensor(key="school_end_today", icon="mdi:clock-end", value=lambda s: s["school_end_today"] or "frei"),
+    SWSensor(key="school_start_tomorrow", icon="mdi:clock-start", value=lambda s: _day(s, 1)["start"] or "frei",
+             attrs=lambda s: {"datum": _day(s, 1)["date"]}),
+    SWSensor(key="school_end_tomorrow", icon="mdi:clock-end", value=lambda s: _day(s, 1)["end"] or "frei",
+             attrs=lambda s: {"datum": _day(s, 1)["date"]}),
+    SWSensor(key="cancellation_today_text", icon="mdi:calendar-remove",
+             value=lambda s: _ja_nein(_day(s, 0)["cancelled"] > 0),
+             attrs=lambda s: {"datum": _day(s, 0)["date"], "stunden": _cancelled_lines(_day(s, 0))}),
+    SWSensor(key="cancellation_tomorrow_text", icon="mdi:calendar-arrow-right",
+             value=lambda s: _ja_nein(_day(s, 1)["cancelled"] > 0),
+             attrs=lambda s: {"datum": _day(s, 1)["date"], "stunden": _cancelled_lines(_day(s, 1))}),
+    SWSensor(key="cancellation_week_text", icon="mdi:calendar-alert",
+             value=lambda s: _ja_nein(any(d["cancelled"] for d in s.get("days") or [])),
+             attrs=lambda s: {"tage": {d["date"]: _cancelled_lines(d) for d in s.get("days") or []
+                                       if d["cancelled"]}}),
+    *(SWSensor(key=f"day_{i}", icon="mdi:calendar-today" if i == 0 else "mdi:calendar",
+               value=lambda s, i=i: _day_value(_day(s, i)),
+               attrs=lambda s, i=i: _day_attrs(_day(s, i)))
+      for i in range(7)),
     SWSensor(key="school_start_next_day", icon="mdi:alarm",
              value=lambda s: s["school_start_next_day"] or "frei",
              attrs=lambda s: {"datum": s.get("next_day")}),

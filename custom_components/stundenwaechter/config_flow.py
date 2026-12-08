@@ -20,7 +20,7 @@ from homeassistant.helpers.selector import (
 from .api import AuthError, DirectClient, School, StundenwaechterError, UnsupportedError, load_schools
 from .const import (
     CONF_NOTIFY, CONF_ONLY_CANCEL, CONF_PASSWORD, CONF_PERSISTENT, CONF_SCAN_MIN, CONF_SCHOOL,
-    CONF_USERNAME, CONF_WEEKS, DEFAULT_SCAN_MIN, DEFAULT_WEEKS, DOMAIN, MIN_SCAN_MIN,
+    CONF_USERNAME, CONF_WEEKS, DEFAULT_SCAN_MIN, DEFAULT_WEEKS, DOMAIN, MIN_SCAN_MIN, MIN_WEEKS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -142,7 +142,7 @@ class StundenwaechterOptionsFlow(OptionsFlow):
                 vol.Required(CONF_SCAN_MIN, default=opts.get(CONF_SCAN_MIN, DEFAULT_SCAN_MIN)): NumberSelector(
                     NumberSelectorConfig(min=MIN_SCAN_MIN, max=60, step=1, mode=NumberSelectorMode.BOX,
                                          unit_of_measurement="min")),
-                vol.Required(CONF_WEEKS, default=opts.get(CONF_WEEKS, DEFAULT_WEEKS)): NumberSelector(
-                    NumberSelectorConfig(min=1, max=4, step=1, mode=NumberSelectorMode.BOX)),
+                vol.Required(CONF_WEEKS, default=max(MIN_WEEKS, opts.get(CONF_WEEKS, DEFAULT_WEEKS))): NumberSelector(
+                    NumberSelectorConfig(min=MIN_WEEKS, max=4, step=1, mode=NumberSelectorMode.BOX)),
             }),
         )

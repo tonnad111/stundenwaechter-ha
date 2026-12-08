@@ -45,7 +45,7 @@
           "persistent_notification": "Show notification in Home Assistant",
           "only_cancellations": "Notify only on cancellations",
           "scan_interval_minutes": "Polling interval during school hours",
-          "weeks": "Weeks to fetch"
+          "weeks": "Weeks to fetch (at least 2, covers the next 7 days)"
         }
       }
     }
@@ -90,6 +90,42 @@
       },
       "last_check": {
         "name": "Last check"
+      },
+      "school_start_tomorrow": {
+        "name": "School start tomorrow"
+      },
+      "school_end_tomorrow": {
+        "name": "School end tomorrow"
+      },
+      "cancellation_today_text": {
+        "name": "Cancellation today (yes/no)"
+      },
+      "cancellation_tomorrow_text": {
+        "name": "Cancellation tomorrow (yes/no)"
+      },
+      "cancellation_week_text": {
+        "name": "Cancellation next 7 days (yes/no)"
+      },
+      "day_0": {
+        "name": "Timetable today"
+      },
+      "day_1": {
+        "name": "Timetable tomorrow"
+      },
+      "day_2": {
+        "name": "Timetable in 2 days"
+      },
+      "day_3": {
+        "name": "Timetable in 3 days"
+      },
+      "day_4": {
+        "name": "Timetable in 4 days"
+      },
+      "day_5": {
+        "name": "Timetable in 5 days"
+      },
+      "day_6": {
+        "name": "Timetable in 6 days"
       }
     },
     "binary_sensor": {
@@ -101,6 +137,12 @@
       },
       "login_problem": {
         "name": "IServ login"
+      },
+      "cancellation_tomorrow": {
+        "name": "Cancellation tomorrow"
+      },
+      "cancellation_week": {
+        "name": "Cancellation next 7 days"
       }
     },
     "calendar": {
