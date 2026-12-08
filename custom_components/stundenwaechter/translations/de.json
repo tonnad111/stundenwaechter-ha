@@ -1,0 +1,102 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Stundenwächter verbinden",
+        "description": "In der Stundenwächter-App unter Menü → Home Assistant einen Schlüssel erzeugen und hier einfügen. Der Schlüssel erlaubt nur Lesen.",
+        "data": {
+          "url": "Server-Adresse",
+          "api_key": "Schlüssel (sw_…)"
+        },
+        "data_description": {
+          "url": "Adresse deines Stundenwächter-Servers",
+          "api_key": "Wird in der App nur einmal angezeigt"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neuer Schlüssel nötig",
+        "description": "Der gespeicherte Schlüssel wurde gelöscht oder neu erzeugt. Erzeuge in der App einen neuen und füge ihn hier ein.",
+        "data": {
+          "api_key": "Schlüssel (sw_…)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Server nicht erreichbar.",
+      "invalid_auth": "Schlüssel ungültig.",
+      "invalid_url": "Adresse muss mit https:// beginnen.",
+      "invalid_key_format": "Der Schlüssel beginnt mit sw_."
+    },
+    "abort": {
+      "already_configured": "Dieser Schlüssel ist bereits eingerichtet.",
+      "reauth_successful": "Schlüssel aktualisiert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Benachrichtigungen",
+        "description": "Bei Entfall oder Änderung meldet die Integration das Ereignis stundenwaechter_change und kann zusätzlich benachrichtigen.",
+        "data": {
+          "notify_services": "Benachrichtigen über (z. B. Handy-App)",
+          "persistent_notification": "Hinweis in Home Assistant anzeigen",
+          "only_cancellations": "Nur bei Entfall benachrichtigen",
+          "scan_interval_minutes": "Abfrage-Intervall"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cancelled_today": {
+        "name": "Entfall heute"
+      },
+      "cancelled_next_day": {
+        "name": "Entfall nächster Schultag"
+      },
+      "cancelled_upcoming": {
+        "name": "Entfall demnächst"
+      },
+      "school_start_today": {
+        "name": "Schulbeginn heute"
+      },
+      "school_end_today": {
+        "name": "Schulschluss heute"
+      },
+      "school_start_next_day": {
+        "name": "Schulbeginn nächster Schultag"
+      },
+      "next_lesson": {
+        "name": "Nächste Stunde"
+      },
+      "homework_open": {
+        "name": "Offene Hausaufgaben"
+      },
+      "latest_change": {
+        "name": "Letzte Änderung"
+      },
+      "changes_24h": {
+        "name": "Änderungen (24 h)"
+      },
+      "last_check": {
+        "name": "Zuletzt geprüft"
+      }
+    },
+    "binary_sensor": {
+      "cancellation_today": {
+        "name": "Entfall heute"
+      },
+      "cancellation_next_day": {
+        "name": "Entfall nächster Schultag"
+      },
+      "login_problem": {
+        "name": "IServ-Anmeldung"
+      }
+    },
+    "calendar": {
+      "timetable": {
+        "name": "Stundenplan"
+      }
+    }
+  }
+}

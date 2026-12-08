@@ -1,0 +1,102 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Stundenwächter",
+        "description": "In the Stundenwächter app open Menu → Home Assistant, create a key and paste it here. The key is read-only.",
+        "data": {
+          "url": "Server address",
+          "api_key": "Key (sw_…)"
+        },
+        "data_description": {
+          "url": "Address of your Stundenwächter server",
+          "api_key": "Shown only once in the app"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New key required",
+        "description": "The stored key was deleted or replaced. Create a new one in the app and paste it here.",
+        "data": {
+          "api_key": "Key (sw_…)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the server.",
+      "invalid_auth": "Invalid key.",
+      "invalid_url": "Address must start with https://.",
+      "invalid_key_format": "The key starts with sw_."
+    },
+    "abort": {
+      "already_configured": "This key is already configured.",
+      "reauth_successful": "Key updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Notifications",
+        "description": "On cancellations or changes the integration fires the event stundenwaechter_change and can notify you as well.",
+        "data": {
+          "notify_services": "Notify via (e.g. mobile app)",
+          "persistent_notification": "Show notification in Home Assistant",
+          "only_cancellations": "Notify only on cancellations",
+          "scan_interval_minutes": "Polling interval"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "cancelled_today": {
+        "name": "Cancelled today"
+      },
+      "cancelled_next_day": {
+        "name": "Cancelled next school day"
+      },
+      "cancelled_upcoming": {
+        "name": "Cancelled upcoming"
+      },
+      "school_start_today": {
+        "name": "School start today"
+      },
+      "school_end_today": {
+        "name": "School end today"
+      },
+      "school_start_next_day": {
+        "name": "School start next day"
+      },
+      "next_lesson": {
+        "name": "Next lesson"
+      },
+      "homework_open": {
+        "name": "Open homework"
+      },
+      "latest_change": {
+        "name": "Latest change"
+      },
+      "changes_24h": {
+        "name": "Changes (24 h)"
+      },
+      "last_check": {
+        "name": "Last check"
+      }
+    },
+    "binary_sensor": {
+      "cancellation_today": {
+        "name": "Cancellation today"
+      },
+      "cancellation_next_day": {
+        "name": "Cancellation next school day"
+      },
+      "login_problem": {
+        "name": "IServ login"
+      }
+    },
+    "calendar": {
+      "timetable": {
+        "name": "Timetable"
+      }
+    }
+  }
+}
